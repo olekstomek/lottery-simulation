@@ -2,13 +2,16 @@ package lotto.domain;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
 /**
  * The six numbers a player picks. Can only be created valid: exactly {@value #PICK} unique numbers
  * from {@value #MIN} to {@value #MAX}.
+ *
+ * <p>Numbers are also kept as a bitmask: bit {@code n - 1} of a {@code long} is set when number {@code n}
+ * is on the ticket. 49 numbers fit in 64 bits, so the hits of a draw are a single AND and a popcount,
+ * like matching an IP address against a subnet mask.
  */
 public final class Ticket {
     public static final int PICK = 6;
@@ -16,9 +19,11 @@ public final class Ticket {
     public static final int MAX = 49;
 
     private final SortedSet<Integer> numbers;
+    private final long mask;
 
     private Ticket(SortedSet<Integer> numbers) {
         this.numbers = Collections.unmodifiableSortedSet(numbers);
+        this.mask = toMask(numbers);
     }
 
     /**
@@ -44,22 +49,36 @@ public final class Ticket {
         return numbers;
     }
 
-    /** How many of this ticket's numbers are in the draw. */
-    public int hits(Set<Integer> draw) {
-        int hits = 0;
-        for (int n : numbers) {
-            if (draw.contains(n)) {
-                hits++;
-            }
-        }
-        return hits;
+    public long mask() {
+        return mask;
+    }
+
+    /** How many of this ticket's numbers are in the draw, given as a bitmask. */
+    public int hits(long draw) {
+        return Long.bitCount(mask & draw);
     }
 
     /** This ticket's numbers that are in the draw, in ascending order. */
-    public SortedSet<Integer> matched(Set<Integer> draw) {
-        SortedSet<Integer> matched = new TreeSet<>(numbers);
-        matched.retainAll(draw);
-        return matched;
+    public SortedSet<Integer> matched(long draw) {
+        return toNumbers(mask & draw);
+    }
+
+    /** Bitmask with bit {@code n - 1} set for every number {@code n}. */
+    public static long toMask(Collection<Integer> numbers) {
+        long mask = 0;
+        for (int n : numbers) {
+            mask |= 1L << (n - 1);
+        }
+        return mask;
+    }
+
+    /** The numbers whose bits are set in the mask, in ascending order. */
+    public static SortedSet<Integer> toNumbers(long mask) {
+        SortedSet<Integer> numbers = new TreeSet<>();
+        for (long m = mask; m != 0; m &= m - 1) {          // m & (m - 1) clears the lowest set bit
+            numbers.add(Long.numberOfTrailingZeros(m) + 1);
+        }
+        return numbers;
     }
 
     @Override

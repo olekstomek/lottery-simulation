@@ -1,7 +1,5 @@
 package lotto.domain;
 
-import java.util.HashSet;
-import java.util.Set;
 import java.util.random.RandomGenerator;
 
 /** Draws six unique numbers. The random generator is injected, so tests can use a fixed seed. */
@@ -13,13 +11,14 @@ public final class LottoMachine {
     }
 
     /**
-     * Rejection sampling: draw a number, try again if it is already in the set. Every set of six numbers
-     * is equally likely.
+     * Draws six unique numbers as a bitmask (bit {@code n - 1} set for number {@code n}; see {@link Ticket}).
+     * Rejection sampling: a number that is already drawn sets a bit that is already set, so the loop simply
+     * draws again. Every set of six numbers is equally likely.
      */
-    public Set<Integer> draw() {
-        Set<Integer> drawn = new HashSet<>(2 * Ticket.PICK);
-        while (drawn.size() < Ticket.PICK) {
-            drawn.add(random.nextInt(Ticket.MIN, Ticket.MAX + 1));
+    public long draw() {
+        long drawn = 0;
+        while (Long.bitCount(drawn) < Ticket.PICK) {
+            drawn |= 1L << random.nextInt(Ticket.MAX);
         }
         return drawn;
     }

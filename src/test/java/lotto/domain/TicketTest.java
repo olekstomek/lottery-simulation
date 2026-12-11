@@ -48,10 +48,24 @@ class TicketTest {
     @Test
     void countsAndListsHits() {
         Ticket ticket = Ticket.of(List.of(1, 2, 3, 4, 5, 6));
-        Set<Integer> draw = Set.of(2, 1, 49, 30, 31, 32);
+        long draw = Ticket.toMask(Set.of(2, 1, 49, 30, 31, 32));
 
         assertEquals(2, ticket.hits(draw));
         assertEquals(List.of(1, 2), List.copyOf(ticket.matched(draw)));
+    }
+
+    @Test
+    void bitNMinusOneStandsForNumberN() {
+        assertEquals(1L, Ticket.toMask(Set.of(1)));
+        assertEquals(1L << 48, Ticket.toMask(Set.of(49)));
+        assertEquals(0b111111L, Ticket.of(List.of(1, 2, 3, 4, 5, 6)).mask());
+    }
+
+    @Test
+    void maskAndNumbersConvertBothWays() {
+        Set<Integer> numbers = Set.of(1, 7, 24, 33, 48, 49);
+
+        assertEquals(numbers, Ticket.toNumbers(Ticket.toMask(numbers)));
     }
 
     @Test
