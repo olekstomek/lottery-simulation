@@ -24,4 +24,9 @@ public record SimulationResult(Ticket ticket, long attempts, long[] histogram, L
     public long drawsWithHits(int hits) {
         return histogram[hits];
     }
+
+    /** How many draws out of {@link #attempts()} should match exactly {@code hits} numbers, in theory. */
+    public double expectedDrawsWithHits(int hits) {
+        return attempts * Hypergeometric.probabilityOfHits(hits);
+    }
 }

@@ -15,8 +15,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextFormatter;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.text.Font;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
@@ -39,19 +41,23 @@ import java.util.stream.IntStream;
 /**
  * JavaFX view only: reads the numbers, runs the {@link Simulation} and shows its result.
  *
+ * <p>The window is built once. Buttons and spinners follow the {@code running} and {@code lastResult}
+ * properties through bindings, so nothing has to be rebuilt after a run.
+ *
  * <p>The simulation runs on a background thread, because the JavaFX Application Thread is the event loop
  * that draws the window: a long loop there freezes it, just like a blocking call on a Netty event loop.
  */
 public class LottoApp extends Application {
-    private static final String[] SET_NAMES = {"", "one number", "a set of two numbers",
-            "a set of three numbers", "a set of four numbers", "a set of five numbers"};
+    private static final int WIDTH = 300;
 
     private final Simulation simulation = new Simulation(new LottoMachine(new SplittableRandom()));
-    private final TextArea textArea = new TextArea();
     private final BooleanProperty running = new SimpleBooleanProperty(false);
     private final ObjectProperty<SimulationResult> lastResult = new SimpleObjectProperty<>();
+    private final List<Spinner<Integer>> spinners = new ArrayList<>();
+    private final Label counterLabel = new Label();
+    private final TextArea details = new TextArea();
     private Stage primaryStage;
-    private Label counterLabel;
+    private Stage detailsStage;
     private AtomicBoolean cancelRequested = new AtomicBoolean();
 
     public static void main(String[] args) {
@@ -62,7 +68,7 @@ public class LottoApp extends Application {
     public void start(Stage primaryStage) {
         this.primaryStage = primaryStage;
         primaryStage.setTitle("Lotto simulator");
-        primaryStage.setScene(initializeHomeScene());
+        primaryStage.setScene(new Scene(createForm(), WIDTH, 400));
         primaryStage.setResizable(false);
         primaryStage.show();
     }
@@ -72,51 +78,43 @@ public class LottoApp extends Application {
         cancelRequested.set(true);   // the worker is a daemon thread anyway; this just ends it sooner
     }
 
-    private Scene initializeHomeScene() {
+    private GridPane createForm() {
         GridPane grid = new GridPane();
         grid.setPadding(new Insets(10));
-        setAddFormToGrid(grid);
-        setScoreToGrid(grid);
-        return new Scene(grid, 250, 390);
-    }
 
-    private void refreshScene() {
-        primaryStage.setScene(initializeHomeScene());
-    }
-
-    private void setAddFormToGrid(GridPane grid) {
-        Label labelInformation = new Label("Input six numbers from 1 to 49: ");
+        Label labelInformation = new Label("Input six numbers from 1 to 49:");
         labelInformation.setPadding(new Insets(10));
 
-        List<Integer> digits = IntStream.rangeClosed(Ticket.MIN, Ticket.MAX).boxed()
-                .collect(Collectors.toCollection(ArrayList::new));
-        Collections.shuffle(digits);
-
-        List<Spinner<Integer>> spinners = new ArrayList<>();
+        List<Integer> defaults = randomNumbers();
         for (int i = 0; i < Ticket.PICK; i++) {
-            Spinner<Integer> spinner = new Spinner<>();
-            spinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(Ticket.MIN, Ticket.MAX,
-                    digits.get(i)));
-            commitValuesFromKeyboard(spinner);
+            Spinner<Integer> spinner = new Spinner<>(Ticket.MIN, Ticket.MAX, defaults.get(i));
+            allowOnlyNumbersFromKeyboard(spinner);
             spinner.disableProperty().bind(running);
             spinners.add(spinner);
         }
 
-        Button runCheckRandomButton = createButton("Check your luck");
-        runCheckRandomButton.setOnAction(e -> runSimulation(spinners));
-        runCheckRandomButton.disableProperty().bind(running);
+        Button check = createButton("Check your luck");
+        check.setDefaultButton(true);   // Enter starts the simulation
+        check.setOnAction(e -> runSimulation());
+        check.disableProperty().bind(running);
 
-        Button runRandomDefaultValuesButton = createButton("Random new default values");
-        runRandomDefaultValuesButton.setOnAction(e -> refreshScene());
-        runRandomDefaultValuesButton.disableProperty().bind(running);
+        Button random = createButton("Random new numbers");
+        random.setOnAction(e -> fillSpinners(randomNumbers()));
+        random.disableProperty().bind(running);
 
         Button showDetails = createButton("Show details");
         showDetails.setOnAction(e -> showDetailsWindow());
         showDetails.disableProperty().bind(running.or(lastResult.isNull()));
 
         Button cancel = createButton("Cancel");
+        cancel.setCancelButton(true);   // Esc stops the simulation
         cancel.setOnAction(e -> cancelRequested.set(true));
         cancel.disableProperty().bind(running.not());
+
+        counterLabel.setPadding(new Insets(10));
+        counterLabel.setWrapText(true);
+        counterLabel.setMaxWidth(WIDTH - 20);
+        counterLabel.setText(counterText(0, null));
 
         int col = 1;
         int row = 1;
@@ -124,20 +122,73 @@ public class LottoApp extends Application {
         for (Spinner<Integer> spinner : spinners) {
             grid.add(spinner, col, row++);
         }
-        grid.add(runCheckRandomButton, col, row++);
-        grid.add(runRandomDefaultValuesButton, col, row++);
+        grid.add(check, col, row++);
+        grid.add(random, col, row++);
         grid.add(showDetails, col, row++);
-        grid.add(cancel, col, row);
+        grid.add(cancel, col, row++);
+        grid.add(counterLabel, col, row);
+        return grid;
     }
 
     private static Button createButton(String text) {
         Button button = new Button(text);
-        button.setPrefSize(150, 30);
+        button.setPrefSize(180, 30);
         button.setCursor(Cursor.HAND);
         return button;
     }
 
-    private void runSimulation(List<Spinner<Integer>> spinners) {
+    private static List<Integer> randomNumbers() {
+        List<Integer> numbers = IntStream.rangeClosed(Ticket.MIN, Ticket.MAX).boxed()
+                .collect(Collectors.toCollection(ArrayList::new));
+        Collections.shuffle(numbers);
+        return numbers.subList(0, Ticket.PICK);
+    }
+
+    private void fillSpinners(List<Integer> numbers) {
+        for (int i = 0; i < Ticket.PICK; i++) {
+            spinners.get(i).getValueFactory().setValue(numbers.get(i));
+        }
+    }
+
+    /**
+     * The editor accepts at most two digits, so the text always parses. On focus loss the text is committed;
+     * the value factory clamps it to 1-49, and an empty field gets its previous value back.
+     */
+    private static void allowOnlyNumbersFromKeyboard(Spinner<Integer> spinner) {
+        SpinnerValueFactory<Integer> factory = spinner.getValueFactory();
+        StringConverter<Integer> digits = factory.getConverter();
+        factory.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(Integer value) {
+                return digits.toString(value);
+            }
+
+            @Override
+            public Integer fromString(String text) {
+                // the default converter turns "" into null, which would leave the spinner without a value
+                return text == null || text.isBlank() ? factory.getValue() : digits.fromString(text);
+            }
+        });
+        spinner.setEditable(true);
+        spinner.getEditor().setTextFormatter(new TextFormatter<>(change ->
+                change.getControlNewText().matches("\\d{0,2}") ? change : null));
+        spinner.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
+            if (!isFocused) {
+                commitOrRestore(spinner);
+            }
+        });
+    }
+
+    private static void commitOrRestore(Spinner<Integer> spinner) {
+        if (spinner.getEditor().getText().isEmpty()) {
+            spinner.getEditor().setText(String.valueOf(spinner.getValue()));
+        } else {
+            spinner.commitValue();
+        }
+    }
+
+    private void runSimulation() {
+        spinners.forEach(LottoApp::commitOrRestore);   // a value typed but not committed yet, e.g. Enter pressed
         Ticket ticket;
         try {
             // a new ticket from the current spinner values on every click
@@ -160,16 +211,13 @@ public class LottoApp extends Application {
             }
         };
         task.setOnSucceeded(e -> {          // runs on the JavaFX Application Thread
-            running.set(false);
-            counterLabel.textProperty().unbind();
-            lastResult.set(task.getValue());
-            appendToDetails(task.getValue());
-            refreshScene();
+            SimulationResult result = task.getValue();
+            finishRun(counterText(result.attempts(), ticket));
+            lastResult.set(result);
+            details.appendText(DetailsFormatter.format(result));
         });
         task.setOnFailed(e -> {
-            running.set(false);
-            counterLabel.textProperty().unbind();
-            refreshScene();
+            finishRun(counterText(0, null));
             showError(task.getException());
         });
 
@@ -180,9 +228,23 @@ public class LottoApp extends Application {
         worker.start();
     }
 
+    private void finishRun(String counterText) {
+        counterLabel.textProperty().unbind();
+        counterLabel.setText(counterText);
+        running.set(false);
+    }
+
     private static String counterText(long attempts, Ticket ticket) {
         return "Counter of draws: " + NumberFormat.getIntegerInstance().format(attempts)
-                + "\ntimes for values: " + ticket;
+                + "\nfor numbers: " + (ticket == null ? "[]" : ticket);
+    }
+
+    private static void showInvalidTicketAlert(String reason) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("Information");
+        alert.setHeaderText(reason);
+        alert.setContentText("Enter six unique values!");
+        alert.showAndWait();
     }
 
     private static void showError(Throwable error) {
@@ -193,84 +255,52 @@ public class LottoApp extends Application {
         alert.showAndWait();
     }
 
-    private void showInvalidTicketAlert(String reason) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
-        alert.setTitle("Information");
-        alert.setHeaderText(reason);
-        alert.setContentText("Enter six unique values!");
-        alert.showAndWait();
-    }
-
-    private void appendToDetails(SimulationResult result) {
-        StringBuilder text = new StringBuilder("\n---------------------\nResults for numbers: ")
-                .append(result.ticket());
-        if (result.cancelled()) {
-            text.append(" (cancelled after ").append(returnFormatResults(result.attempts())).append(" draws)");
-        }
-        text.append('\n');
-        for (Milestone milestone : result.milestones()) {
-            text.append("Found ").append(milestone.hits()).append(" values. The values: ")
-                    .append(milestone.numbers()).append(" hit after the ")
-                    .append(returnFormatResults(milestone.attempt())).append(" attempt\n");
-        }
-        for (int hits = 1; hits < Ticket.PICK; hits++) {
-            text.append("\nThe number of occurrences of hits for ").append(SET_NAMES[hits]).append(": ")
-                    .append(returnFormatResults(result.drawsWithHits(hits)));
-        }
-        textArea.appendText(text.toString());
-    }
-
+    /** One details window for the whole session, created on first use. */
     private void showDetailsWindow() {
-        StackPane secondaryLayout = new StackPane(textArea);
-        Stage newWindow = new Stage();
-        newWindow.setTitle("Details");
-        newWindow.setScene(new Scene(secondaryLayout, 450, 250));
-        newWindow.initModality(Modality.WINDOW_MODAL);
-        newWindow.initOwner(primaryStage);
-        newWindow.show();
-    }
-
-    private void setScoreToGrid(GridPane grid) {
-        SimulationResult result = lastResult.get();
-        long attempts = result == null ? 0 : result.attempts();
-        String numbers = result == null ? "[]" : result.ticket().toString();
-        counterLabel = new Label("Counter of draws: " + returnFormatResults(attempts)
-                + "\ntimes for values: " + numbers);
-        counterLabel.setPadding(new Insets(10));
-        grid.add(counterLabel, 1, 12);
-    }
-
-    private static String returnFormatResults(long counter) {
-        NumberFormat formatter = NumberFormat.getInstance();
-        if (counter % 1_000_000 == 0 && counter != 0) {
-            return formatter.format(counter / 1_000_000) + "M";
-        } else if (counter % 1000 == 0 && counter != 0) {
-            return formatter.format(counter / 1000) + "K";
+        if (detailsStage == null) {
+            details.setEditable(false);
+            details.setFont(Font.font("Monospaced", 12));   // keeps the statistics columns aligned
+            detailsStage = new Stage();
+            detailsStage.setTitle("Details");
+            detailsStage.setScene(new Scene(new StackPane(details), 560, 320));
+            detailsStage.initModality(Modality.WINDOW_MODAL);
+            detailsStage.initOwner(primaryStage);
         }
-        return formatter.format(counter);
+        detailsStage.show();
+        detailsStage.toFront();
+        details.positionCaret(details.getLength());   // scroll to the latest run
     }
 
-    private static boolean isNumericString(String input) {
-        return input != null && !input.isEmpty() && input.chars().allMatch(c -> c >= '0' && c <= '9');
-    }
+    /** Text shown in the details window for one run. */
+    static final class DetailsFormatter {
 
-    private static <T> void commitEditorText(Spinner<T> spinner) {
-        String text = spinner.getEditor().getText();
-        SpinnerValueFactory<T> valueFactory = spinner.getValueFactory();
-        if (!isNumericString(text) || valueFactory == null) {
-            return;
+        static String format(SimulationResult result) {
+            NumberFormat integers = NumberFormat.getIntegerInstance();
+            NumberFormat decimals = NumberFormat.getNumberInstance();
+            decimals.setMinimumFractionDigits(1);
+            decimals.setMaximumFractionDigits(1);
+
+            StringBuilder text = new StringBuilder("---------------------\nResults for numbers: ")
+                    .append(result.ticket());
+            if (result.cancelled()) {
+                text.append(" (cancelled after ").append(integers.format(result.attempts())).append(" draws)");
+            }
+            text.append('\n');
+            for (Milestone milestone : result.milestones()) {
+                text.append("Found ").append(milestone.hits()).append(milestone.hits() == 1 ? " value " : " values ")
+                        .append(milestone.numbers()).append(" in draw no. ")
+                        .append(integers.format(milestone.attempt())).append('\n');
+            }
+            text.append("\nDraws by number of hits:\n")
+                    .append(String.format("%6s %15s %17s%n", "hits", "actual", "expected"));
+            for (int hits = 0; hits <= Ticket.PICK; hits++) {
+                text.append(String.format("%6d %15s %17s%n", hits, integers.format(result.drawsWithHits(hits)),
+                        decimals.format(result.expectedDrawsWithHits(hits))));
+            }
+            return text.append('\n').toString();
         }
-        StringConverter<T> converter = valueFactory.getConverter();
-        if (converter != null) {
-            valueFactory.setValue(converter.fromString(text));
-        }
-    }
 
-    private static void commitValuesFromKeyboard(Spinner<Integer> numberInput) {
-        numberInput.setEditable(true);
-        numberInput.focusedProperty().addListener((s, ov, nv) -> {
-            if (nv) return;
-            commitEditorText(numberInput);
-        });
+        private DetailsFormatter() {
+        }
     }
 }
