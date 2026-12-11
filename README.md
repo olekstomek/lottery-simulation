@@ -16,57 +16,37 @@ You need JDK 21 or newer. Gradle and JavaFX are downloaded by the wrapper.
 The code is split into `lotto.domain` (ticket, draws and the simulation, plain Java with unit tests) and `lotto.ui` (the JavaFX window).
 
 * you can enter counts in boxes from the keyboard or using a spinner. 
-* the program is resistant to entering characters other than numbers. 
+* the boxes accept only digits (at most two); an empty box gets its previous value back. 
 * giving the value to more than 49, the program will automatically set 49, giving a value less than 1 program set to 1. 
 * you can use the random field settings with values (then you can also modify them). 
-* the program automatically draws and fills the fields with new values after each draw and finding the searched 6 digits. 
 * you can not provide two of the same values in the draw, the program will display an information message with the message that you have provided duplicate values.
 
 ### What information do you get?
 
-The _Show details_ button shows more details when it comes to the draw process. After the first draw, the button will be active and clickable.
-For example, for the given numbers: `4, 11, 13, 30, 43, 49` the program hit these values for 2 866 948 attempts in my case.
-In the details are the information for which the first attempt has been hit the value and what number from the entered by you:
+While the simulation runs, the counter of draws updates live and the _Cancel_ button (or Esc) stops it. The _Show details_ button opens the log of all runs. It becomes active after the first run.
+
+For every run you see in which draw your ticket first matched 1, 2, 3, 4, 5 and finally all 6 numbers, and how many draws matched exactly 0 to 6 numbers. Next to each count is the number expected in theory (the hypergeometric distribution: for example 6 hits have a chance of 1 in 13,983,816), so you can see that the random draws follow the odds:
+
 ```
-Found 1 values. The values: [13] hit after the 1 attempt
-Found 2 values. The values: [11, 13] hit after the 7 attempt
-Found 3 values. The values: [49, 13, 30] hit after the 45 attempt
-Found 4 values. The values: [49, 11, 13, 30] hit after the 3 187 attempt
-Found 5 values. The values: [4, 43, 11, 13, 30] hit after the 43 228 attempt
-Found 6 values. The values: [49, 4, 43, 11, 13, 30] hit after the 2 866 948 attempt
-```
-
-The next information in the details tells how many sets of numbers you gave in the length of 1, 2, 3, 4 and 5 were hit before the entire set of digits with the length was hit. For example:
-
-
-`The number of occurrences hits for a set of three numbers: 50,410`
-
-The values could be: `4, 11, 13` or / and `13, 49, 43` and / or `30, 4, 13` and so on.
-
-
-`The number of occurrences hits for a set of four numbers: 2,752`
-
-The values could be: `4, 11, 13, 30` or / and `13, 49, 43, 11` or / and `30, 4, 13, 49` and so on.
-
----
-_Remember that depending on the power of your machine and luck in the draw, the draw process can take up to several seconds._
-
-Example of full details"
-```$xslt
 ---------------------
-Results for numbers: [8, 17, 2, 21, 13, 14]
-Found 1 values. The values: [14] hit after the 4 attempt
-Found 2 values. The values: [17, 8] hit after the 11 attempt
-Found 3 values. The values: [17, 2, 14] hit after the 178 attempt
-Found 4 values. The values: [17, 2, 21, 13] hit after the 3 770 attempt
-Found 5 values. The values: [17, 2, 21, 13, 14] hit after the 34 838 attempt
-Found 6 values. The values: [17, 2, 21, 8, 13, 14] hit after the 52 494 109 attempt
+Results for numbers: [3, 10, 12, 33, 35, 45]
+Found 2 values [3, 35] in draw no. 1
+Found 3 values [10, 35, 45] in draw no. 117
+Found 4 values [3, 12, 33, 35] in draw no. 337
+Found 5 values [3, 12, 33, 35, 45] in draw no. 46,885
+Found 6 values [3, 10, 12, 33, 35, 45] in draw no. 5,379,177
 
-The number of occurrences of hits for one number: 21 673 553
-The number of occurrences of hits for a set of two numbers: 6 954 432
-The number of occurrences of hits for a set of three numbers: 925 928
-The number of occurrences of hits for a set of four numbers: 50 832
-The number of occurrences of hits for a set of five numbers: 943
-``` 
+Draws by number of hits:
+  hits          actual          expected
+     0       2,346,263       2,345,132.8
+     1       2,220,968       2,221,704.7
+     2         711,701         712,084.8
+     3          95,113          94,944.6
+     4           5,038           5,210.4
+     5              93              99.2
+     6               1               0.4
+```
+
+On average the jackpot needs about 14 million draws, which takes well under a second.
 
 Have fun!

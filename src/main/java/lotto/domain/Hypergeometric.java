@@ -1,9 +1,12 @@
 package lotto.domain;
 
-/** P(exactly k hits) = C(6, k) * C(43, 6 - k) / C(49, 6). */
-final class Hypergeometric {
+/**
+ * Theoretical odds of a draw: P(exactly k hits) = C(6, k) * C(43, 6 - k) / C(49, 6).
+ * For example P(6 hits) = 1 / 13 983 816.
+ */
+public final class Hypergeometric {
 
-    static double probabilityOfHits(int k) {
+    public static double probabilityOfHits(int k) {
         int misses = Ticket.MAX - Ticket.PICK;
         return (double) binomial(Ticket.PICK, k) * binomial(misses, Ticket.PICK - k)
                 / binomial(Ticket.MAX, Ticket.PICK);
