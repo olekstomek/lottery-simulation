@@ -24,8 +24,15 @@ class SimulationTest {
         SimulationResult first = run(42);
         SimulationResult second = run(42);
 
-        assertEquals(first.attempts(), second.attempts());
-        assertEquals(first.milestones(), second.milestones());
+        assertEquals(first, second);
+        assertEquals(first.hashCode(), second.hashCode());
+    }
+
+    @Test
+    void toStringShowsHistogramValues() {
+        SimulationResult result = run(42);
+
+        assertTrue(result.toString().contains("histogram=" + Arrays.toString(result.histogram())), result::toString);
     }
 
     @Test

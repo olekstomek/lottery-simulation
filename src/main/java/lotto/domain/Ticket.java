@@ -63,10 +63,18 @@ public final class Ticket {
         return toNumbers(mask & draw);
     }
 
-    /** Bitmask with bit {@code n - 1} set for every number {@code n}. */
+    /**
+     * Bitmask with bit {@code n - 1} set for every number {@code n}.
+     *
+     * @throws InvalidTicketException when a number is out of range: {@code 1L << s} uses only the lowest
+     *                                six bits of {@code s}, so 65 would silently set the bit of number 1
+     */
     public static long toMask(Collection<Integer> numbers) {
         long mask = 0;
-        for (int n : numbers) {
+        for (Integer n : numbers) {
+            if (n == null || n < MIN || n > MAX) {
+                throw new InvalidTicketException("Number out of range " + MIN + "-" + MAX + ": " + n);
+            }
             mask |= 1L << (n - 1);
         }
         return mask;

@@ -6,7 +6,11 @@ package lotto.domain;
  */
 public final class Hypergeometric {
 
+    /** @throws IllegalArgumentException when {@code k} is not between 0 and {@value Ticket#PICK} */
     public static double probabilityOfHits(int k) {
+        if (k < 0 || k > Ticket.PICK) {
+            throw new IllegalArgumentException("Hits must be 0-" + Ticket.PICK + ": " + k);
+        }
         int misses = Ticket.MAX - Ticket.PICK;
         return (double) binomial(Ticket.PICK, k) * binomial(misses, Ticket.PICK - k)
                 / binomial(Ticket.MAX, Ticket.PICK);

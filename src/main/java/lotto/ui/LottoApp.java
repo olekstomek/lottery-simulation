@@ -50,7 +50,6 @@ import java.util.stream.IntStream;
 public class LottoApp extends Application {
     private static final int WIDTH = 300;
 
-    private final Simulation simulation = new Simulation(new LottoMachine(new SplittableRandom()));
     private final BooleanProperty running = new SimpleBooleanProperty(false);
     private final ObjectProperty<SimulationResult> lastResult = new SimpleObjectProperty<>();
     private final List<Spinner<Integer>> spinners = new ArrayList<>();
@@ -197,6 +196,8 @@ public class LottoApp extends Application {
             showInvalidTicketAlert(ex.getMessage());
             return;
         }
+        // a new simulation per run: SplittableRandom is not thread-safe, so no two runs may share one
+        Simulation simulation = new Simulation(new LottoMachine(new SplittableRandom()));
         AtomicBoolean cancelFlag = new AtomicBoolean();
         cancelRequested = cancelFlag;
 
