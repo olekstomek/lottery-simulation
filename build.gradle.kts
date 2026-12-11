@@ -8,19 +8,19 @@ repositories {
 }
 
 java {
-    // Builds with any JDK 21 or newer (21 and 25 are LTS); the bytecode targets Java 21.
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    // Builds with JDK 25 or newer (25 is LTS); the bytecode targets Java 25.
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
 }
 
 tasks.withType<JavaCompile>().configureEach {
-    options.release = 21
+    options.release = 25
     options.encoding = "UTF-8"
 }
 
 javafx {
-    // JavaFX 21 is an LTS line and runs on JDK 21+. JavaFX 25 needs JDK 23+.
-    version = "21.0.13"
+    // JavaFX 27 needs JDK 25+.
+    version = "27.0.1.1"
     modules("javafx.controls")
 }
 
@@ -32,6 +32,8 @@ dependencies {
 
 application {
     mainClass = "lotto.ui.LottoApp"
+    // JavaFX loads native libraries; without this JDK 25 prints restricted-method warnings.
+    applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
 }
 
 tasks.test {
