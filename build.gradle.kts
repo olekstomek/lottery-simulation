@@ -8,13 +8,14 @@ repositories {
 }
 
 java {
-    // Builds with JDK 25 or newer (25 is LTS); the bytecode targets Java 25.
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
+    // Compiles, tests and runs with JDK 25 (LTS). Gradle uses an installed JDK 25 if it finds one,
+    // otherwise downloads it (foojay resolver in settings.gradle.kts), so any JDK 17+ can start the build.
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
-    options.release = 25
     options.encoding = "UTF-8"
 }
 

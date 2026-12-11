@@ -6,7 +6,7 @@ A program written using JavaFX without using FXML, graphically simple.
 
 ### Build and run
 
-You need JDK 25 or newer. Gradle and JavaFX are downloaded by the wrapper.
+You need any JDK 17 or newer to start Gradle. The build itself runs on JDK 25: Gradle uses an installed JDK 25 or downloads one. Gradle and JavaFX are downloaded by the wrapper too.
 
 ```
 ./gradlew run      # start the app
