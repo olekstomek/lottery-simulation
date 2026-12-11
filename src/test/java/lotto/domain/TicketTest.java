@@ -84,6 +84,12 @@ class TicketTest {
     }
 
     @Test
+    void numbersRejectBitsAboveFortyNine() {
+        // bit 49 would otherwise come back as number 50
+        assertThrows(IllegalArgumentException.class, () -> Ticket.toNumbers(1L << Ticket.MAX));
+    }
+
+    @Test
     void maskRejectsNull() {
         assertThrows(InvalidTicketException.class, () -> Ticket.toMask(Arrays.asList(1, null)));
     }

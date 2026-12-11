@@ -13,6 +13,8 @@ You need any JDK 17 or newer to start Gradle. The build itself runs on JDK 25: G
 ./gradlew test     # run the unit tests
 ```
 
+`./gradlew installDist` puts a runnable copy in `build/install/lottery-simulation` (start it with `bin/lottery-simulation`), and `./gradlew distZip` packs the same into a zip. JavaFX ships native libraries per operating system, so build the zip on the system it should run on.
+
 The code is split into `lotto.domain` (ticket, draws and the simulation, plain Java with unit tests) and `lotto.ui` (the JavaFX window).
 
 * you can enter counts in boxes from the keyboard or using a spinner. 

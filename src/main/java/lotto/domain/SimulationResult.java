@@ -13,6 +13,11 @@ public record SimulationResult(Ticket ticket, long attempts, long[] histogram, L
                                boolean cancelled) {
 
     public SimulationResult {
+        Objects.requireNonNull(ticket, "ticket");
+        if (histogram.length != Ticket.PICK + 1) {
+            throw new IllegalArgumentException("Histogram needs " + (Ticket.PICK + 1) + " entries, got "
+                    + histogram.length);
+        }
         histogram = histogram.clone();
         milestones = List.copyOf(milestones);
     }
@@ -45,12 +50,23 @@ public record SimulationResult(Ticket ticket, long attempts, long[] histogram, L
                 + ", cancelled=" + cancelled + "]";
     }
 
-    /** How many draws matched exactly {@code hits} numbers. */
+    /**
+     * How many draws matched exactly {@code hits} numbers.
+     *
+     * @throws IllegalArgumentException when {@code hits} is not between 0 and {@value Ticket#PICK}
+     */
     public long drawsWithHits(int hits) {
+        if (hits < 0 || hits > Ticket.PICK) {
+            throw new IllegalArgumentException("Hits must be 0-" + Ticket.PICK + ": " + hits);
+        }
         return histogram[hits];
     }
 
-    /** How many draws out of {@link #attempts()} should match exactly {@code hits} numbers, in theory. */
+    /**
+     * How many draws out of {@link #attempts()} should match exactly {@code hits} numbers, in theory.
+     *
+     * @throws IllegalArgumentException when {@code hits} is not between 0 and {@value Ticket#PICK}
+     */
     public double expectedDrawsWithHits(int hits) {
         return attempts * Hypergeometric.probabilityOfHits(hits);
     }

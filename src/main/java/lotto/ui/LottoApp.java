@@ -48,6 +48,7 @@ import java.util.stream.IntStream;
  * that draws the window: a long loop there freezes it, just like a blocking call on a Netty event loop.
  */
 public class LottoApp extends Application {
+    private static final System.Logger LOG = System.getLogger(LottoApp.class.getName());
     private static final int WIDTH = 300;
     /** The window is in English, so numbers are too: 13,983,816 and 0.4, whatever the system locale. */
     static final Locale LOCALE = Locale.US;
@@ -243,16 +244,24 @@ public class LottoApp extends Application {
                 + "\nfor numbers: " + (ticket == null ? "[]" : ticket);
     }
 
-    private static void showInvalidTicketAlert(String reason) {
-        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+    /** Owned by the main window, so the alert opens over it and not on another screen or behind it. */
+    private Alert alert(Alert.AlertType type) {
+        Alert alert = new Alert(type);
+        alert.initOwner(primaryStage);
+        return alert;
+    }
+
+    private void showInvalidTicketAlert(String reason) {
+        Alert alert = alert(Alert.AlertType.INFORMATION);
         alert.setTitle("Information");
         alert.setHeaderText(reason);
         alert.setContentText("Enter six unique values!");
         alert.showAndWait();
     }
 
-    private static void showError(Throwable error) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
+    private void showError(Throwable error) {
+        LOG.log(System.Logger.Level.ERROR, "The simulation failed", error);   // the alert shows no stack trace
+        Alert alert = alert(Alert.AlertType.ERROR);
         alert.setTitle("Error");
         alert.setHeaderText("The simulation failed");
         alert.setContentText(String.valueOf(error));
@@ -298,9 +307,9 @@ public class LottoApp extends Application {
                         .append(integers.format(milestone.attempt())).append('\n');
             }
             text.append("\nDraws by number of hits:\n")
-                    .append(String.format(LOCALE, "%6s %15s %17s%n", "hits", "actual", "expected"));
+                    .append(String.format(LOCALE, "%6s %15s %17s\n", "hits", "actual", "expected"));
             for (int hits = 0; hits <= Ticket.PICK; hits++) {
-                text.append(String.format(LOCALE, "%6d %15s %17s%n", hits, integers.format(result.drawsWithHits(hits)),
+                text.append(String.format(LOCALE, "%6d %15s %17s\n", hits, integers.format(result.drawsWithHits(hits)),
                         decimals.format(result.expectedDrawsWithHits(hits))));
             }
             return text.append('\n').toString();

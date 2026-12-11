@@ -7,6 +7,8 @@ import lotto.domain.Ticket;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +17,8 @@ import java.util.SplittableRandom;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+/** Changes the default locale, so no other test may run at the same time if tests ever run in parallel. */
+@ResourceLock(Resources.LOCALE)
 class DetailsFormatterTest {
     private static final Ticket TICKET = Ticket.of(List.of(4, 15, 23, 42, 43, 46));
     private static Locale previous;
