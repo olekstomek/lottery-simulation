@@ -19,7 +19,6 @@ import javafx.scene.control.TextFormatter;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.text.Font;
-import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
 import lotto.domain.InvalidTicketException;
@@ -33,6 +32,7 @@ import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.SplittableRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -49,6 +49,8 @@ import java.util.stream.IntStream;
  */
 public class LottoApp extends Application {
     private static final int WIDTH = 300;
+    /** The window is in English, so numbers are too: 13,983,816 and 0.4, whatever the system locale. */
+    static final Locale LOCALE = Locale.US;
 
     private final BooleanProperty running = new SimpleBooleanProperty(false);
     private final ObjectProperty<SimulationResult> lastResult = new SimpleObjectProperty<>();
@@ -216,9 +218,10 @@ public class LottoApp extends Application {
             finishRun(counterText(result.attempts(), ticket));
             lastResult.set(result);
             details.appendText(DetailsFormatter.format(result));
+            details.positionCaret(details.getLength());   // the details window may be open: show the new run
         });
         task.setOnFailed(e -> {
-            finishRun(counterText(0, null));
+            finishRun(counterText(0, ticket));
             showError(task.getException());
         });
 
@@ -236,7 +239,7 @@ public class LottoApp extends Application {
     }
 
     private static String counterText(long attempts, Ticket ticket) {
-        return "Counter of draws: " + NumberFormat.getIntegerInstance().format(attempts)
+        return "Counter of draws: " + NumberFormat.getIntegerInstance(LOCALE).format(attempts)
                 + "\nfor numbers: " + (ticket == null ? "[]" : ticket);
     }
 
@@ -256,7 +259,10 @@ public class LottoApp extends Application {
         alert.showAndWait();
     }
 
-    /** One details window for the whole session, created on first use. */
+    /**
+     * One details window for the whole session, created on first use. It does not block the main window,
+     * so it can stay open next to it while new runs are added to the log.
+     */
     private void showDetailsWindow() {
         if (detailsStage == null) {
             details.setEditable(false);
@@ -264,7 +270,6 @@ public class LottoApp extends Application {
             detailsStage = new Stage();
             detailsStage.setTitle("Details");
             detailsStage.setScene(new Scene(new StackPane(details), 560, 320));
-            detailsStage.initModality(Modality.WINDOW_MODAL);
             detailsStage.initOwner(primaryStage);
         }
         detailsStage.show();
@@ -276,8 +281,8 @@ public class LottoApp extends Application {
     static final class DetailsFormatter {
 
         static String format(SimulationResult result) {
-            NumberFormat integers = NumberFormat.getIntegerInstance();
-            NumberFormat decimals = NumberFormat.getNumberInstance();
+            NumberFormat integers = NumberFormat.getIntegerInstance(LOCALE);
+            NumberFormat decimals = NumberFormat.getNumberInstance(LOCALE);
             decimals.setMinimumFractionDigits(1);
             decimals.setMaximumFractionDigits(1);
 
@@ -293,9 +298,9 @@ public class LottoApp extends Application {
                         .append(integers.format(milestone.attempt())).append('\n');
             }
             text.append("\nDraws by number of hits:\n")
-                    .append(String.format("%6s %15s %17s%n", "hits", "actual", "expected"));
+                    .append(String.format(LOCALE, "%6s %15s %17s%n", "hits", "actual", "expected"));
             for (int hits = 0; hits <= Ticket.PICK; hits++) {
-                text.append(String.format("%6d %15s %17s%n", hits, integers.format(result.drawsWithHits(hits)),
+                text.append(String.format(LOCALE, "%6d %15s %17s%n", hits, integers.format(result.drawsWithHits(hits)),
                         decimals.format(result.expectedDrawsWithHits(hits))));
             }
             return text.append('\n').toString();

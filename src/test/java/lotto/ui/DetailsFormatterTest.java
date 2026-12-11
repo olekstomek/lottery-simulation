@@ -4,8 +4,8 @@ import lotto.domain.LottoMachine;
 import lotto.domain.Simulation;
 import lotto.domain.SimulationResult;
 import lotto.domain.Ticket;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -16,23 +16,26 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 class DetailsFormatterTest {
-    private final Ticket ticket = Ticket.of(List.of(4, 15, 23, 42, 43, 46));
-    private Locale previous;
+    private static final Ticket TICKET = Ticket.of(List.of(4, 15, 23, 42, 43, 46));
+    private static Locale previous;
+    private static SimulationResult jackpotRun;
 
-    @BeforeEach
-    void useUsLocale() {
+    /** A Polish system locale would print 65 536 and 0,4: the formatter must not depend on it. */
+    @BeforeAll
+    static void usePolishDefaultLocaleAndRunOnce() {
         previous = Locale.getDefault();
-        Locale.setDefault(Locale.US);
+        Locale.setDefault(Locale.forLanguageTag("pl-PL"));
+        jackpotRun = new Simulation(new LottoMachine(new SplittableRandom(42))).runUntilJackpot(TICKET);
     }
 
-    @AfterEach
-    void restoreLocale() {
+    @AfterAll
+    static void restoreLocale() {
         Locale.setDefault(previous);
     }
 
     @Test
     void listsMilestonesAndActualVersusExpectedHits() {
-        SimulationResult result = new Simulation(new LottoMachine(new SplittableRandom(42))).runUntilJackpot(ticket);
+        SimulationResult result = jackpotRun;
 
         String text = LottoApp.DetailsFormatter.format(result);
 
@@ -49,7 +52,7 @@ class DetailsFormatterTest {
         for (long seed = 0; seed < 100; seed++) {
             // a short run (cancelled after 65 536 draws) is enough to see the first milestones
             SimulationResult result = new Simulation(new LottoMachine(new SplittableRandom(seed)))
-                    .runUntilJackpot(ticket, attempts -> { }, () -> true);
+                    .runUntilJackpot(TICKET, attempts -> { }, () -> true);
             if (result.milestones().getFirst().hits() == 1) {
                 String text = LottoApp.DetailsFormatter.format(result);
 
@@ -64,7 +67,7 @@ class DetailsFormatterTest {
     @Test
     void marksCancelledRuns() {
         SimulationResult result = new Simulation(new LottoMachine(new SplittableRandom(42)))
-                .runUntilJackpot(ticket, attempts -> { }, () -> true);
+                .runUntilJackpot(TICKET, attempts -> { }, () -> true);
 
         String text = LottoApp.DetailsFormatter.format(result);
 
