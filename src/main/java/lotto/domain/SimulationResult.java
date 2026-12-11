@@ -1,6 +1,8 @@
 package lotto.domain;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * @param attempts  number of draws, the last one being the jackpot unless the run was cancelled
@@ -18,6 +20,29 @@ public record SimulationResult(Ticket ticket, long attempts, long[] histogram, L
     @Override
     public long[] histogram() {
         return histogram.clone();
+    }
+
+    /** Compares the histogram by content; a record compares array components by reference. */
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof SimulationResult other
+                && attempts == other.attempts
+                && cancelled == other.cancelled
+                && ticket.equals(other.ticket)
+                && Arrays.equals(histogram, other.histogram)
+                && milestones.equals(other.milestones);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(ticket, attempts, Arrays.hashCode(histogram), milestones, cancelled);
+    }
+
+    @Override
+    public String toString() {
+        return "SimulationResult[ticket=" + ticket + ", attempts=" + attempts
+                + ", histogram=" + Arrays.toString(histogram) + ", milestones=" + milestones
+                + ", cancelled=" + cancelled + "]";
     }
 
     /** How many draws matched exactly {@code hits} numbers. */

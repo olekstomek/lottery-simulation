@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
@@ -73,5 +74,17 @@ class TicketTest {
         Ticket ticket = Ticket.of(List.of(1, 2, 3, 4, 5, 6));
 
         assertThrows(UnsupportedOperationException.class, () -> ticket.numbers().add(7));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 50, 65})
+    void maskRejectsNumbersOutOfRange(int outOfRange) {
+        // 65 used to set bit 0, i.e. number 1, because a shift by 64 wraps around
+        assertThrows(InvalidTicketException.class, () -> Ticket.toMask(Set.of(outOfRange)));
+    }
+
+    @Test
+    void maskRejectsNull() {
+        assertThrows(InvalidTicketException.class, () -> Ticket.toMask(Arrays.asList(1, null)));
     }
 }
