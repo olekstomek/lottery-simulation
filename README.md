@@ -4,6 +4,17 @@
  
 A program written using JavaFX without using FXML, graphically simple. 
 
+### Build and run
+
+You need JDK 21 or newer. Gradle and JavaFX are downloaded by the wrapper.
+
+```
+./gradlew run      # start the app
+./gradlew test     # run the unit tests
+```
+
+The code is split into `lotto.domain` (ticket, draws and the simulation, plain Java with unit tests) and `lotto.ui` (the JavaFX window).
+
 * you can enter counts in boxes from the keyboard or using a spinner. 
 * the program is resistant to entering characters other than numbers. 
 * giving the value to more than 49, the program will automatically set 49, giving a value less than 1 program set to 1. 
