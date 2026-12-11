@@ -184,14 +184,14 @@ public class LotteryMain extends Application {
 
     private boolean checkDuplicateValues(Set<Integer> inputNumbers) {
         int numberOfUniqueValues = inputNumbers.size();
-        if (numberOfUniqueValues < 6) {
+        if (numberOfUniqueValues != 6) {
             Alert alert = new Alert(Alert.AlertType.INFORMATION);
             alert.setTitle("Information");
             alert.setHeaderText("Duplicate value!");
             alert.setContentText("Enter unique values!");
             alert.showAndWait();
         }
-        return numberOfUniqueValues < 6;
+        return numberOfUniqueValues != 6;
     }
 
     private void setActionToInputNumbers(Button showDetails, Button runRandomDefaultValuesButton,
@@ -200,8 +200,7 @@ public class LotteryMain extends Application {
                                          Spinner<Integer> fourthNumberInput, Spinner<Integer> fifthNumberInput,
                                          Spinner<Integer> sixthNumberInput, GridPane grid) {
         Set<Integer> randomNumbers = new HashSet<>(6);
-        Set<Integer> inputNumbers = new HashSet<>(6);
-        runRandomDefaultValuesButton.setOnAction(e -> setAddFormToGrid(grid));
+        runRandomDefaultValuesButton.setOnAction(e -> refreshScene());
         showDetails.setOnAction(e -> {
 
             StackPane secondaryLayout = new StackPane();
@@ -222,6 +221,8 @@ public class LotteryMain extends Application {
         runCheckRandomButton.setOnAction(e -> {
             resetNumberOfOccurrences();
 
+            // a fresh set on every click, so values from a rejected (duplicate) attempt don't leak into this one
+            Set<Integer> inputNumbers = new HashSet<>(6);
             inputNumbersToSet(inputNumbers, firstNumberInput, secondNumberInput, thirdNumberInput, fourthNumberInput,
                     fifthNumberInput, sixthNumberInput);
             if (checkDuplicateValues(inputNumbers))
@@ -229,13 +230,13 @@ public class LotteryMain extends Application {
             counter = 0;
             tempInputNumbers.addAll(inputNumbers);
             tempInputNumbers = new TreeSet<>(tempInputNumbers);
-            randomNumbersToSet(randomNumbers);
             textArea.appendText("\n---------------------\nResults for numbers: " + inputNumbers + "\n");
-            while (!checkRandomNumbersWithInputNumbers(randomNumbers, inputNumbers)) {
+            // counter is incremented in exactly one place: it always equals the number of the current draw
+            do {
                 randomNumbers.clear();
                 randomNumbersToSet(randomNumbers);
                 ++counter;
-            }
+            } while (!checkRandomNumbersWithInputNumbers(randomNumbers, inputNumbers));
             addNumberOfOccurencesOfHitsForNumberToDetails();
             setScoreToGrid(grid);
             refreshScene();
@@ -301,7 +302,7 @@ public class LotteryMain extends Application {
 
         if (tempFoundItemInputNumbers.size() > previousTempFoundItemInputNumbers) {
             textArea.appendText("Found " + tempFoundItemInputNumbers.size() + " values. The values: "
-                    + tempFoundItemInputNumbers + " hit after the " + returnFormatResults(++counter) + " attempt\n");
+                    + tempFoundItemInputNumbers + " hit after the " + returnFormatResults(counter) + " attempt\n");
             previousTempFoundItemInputNumbers = tempFoundItemInputNumbers.size();
         }
         tempFoundItemInputNumbers.clear();
