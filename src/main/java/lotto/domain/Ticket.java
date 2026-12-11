@@ -80,8 +80,15 @@ public final class Ticket {
         return mask;
     }
 
-    /** The numbers whose bits are set in the mask, in ascending order. */
+    /**
+     * The numbers whose bits are set in the mask, in ascending order.
+     *
+     * @throws IllegalArgumentException when a bit above number {@value #MAX} is set: bit 49 would become 50
+     */
     public static SortedSet<Integer> toNumbers(long mask) {
+        if (mask >>> MAX != 0) {
+            throw new IllegalArgumentException("Bits above number " + MAX + " set: " + Long.toBinaryString(mask));
+        }
         SortedSet<Integer> numbers = new TreeSet<>();
         for (long m = mask; m != 0; m &= m - 1) {          // m & (m - 1) clears the lowest set bit
             numbers.add(Long.numberOfTrailingZeros(m) + 1);

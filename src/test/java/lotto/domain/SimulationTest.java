@@ -2,6 +2,8 @@ package lotto.domain;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -11,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SimulationTest {
@@ -99,6 +102,19 @@ class SimulationTest {
         assertEquals(3 * 65_536L, result.attempts());
         assertEquals(result.attempts(), Arrays.stream(result.histogram()).sum());
         assertEquals(0, result.drawsWithHits(Ticket.PICK));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {-1, 7})
+    void rejectsImpossibleHitCounts(int hits) {
+        assertThrows(IllegalArgumentException.class, () -> seed42.drawsWithHits(hits));
+        assertThrows(IllegalArgumentException.class, () -> seed42.expectedDrawsWithHits(hits));
+    }
+
+    @Test
+    void resultNeedsOneHistogramEntryPerHitCount() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new SimulationResult(TICKET, 1, new long[Ticket.PICK], List.of(), false));
     }
 
     @Test

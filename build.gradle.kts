@@ -40,3 +40,20 @@ application {
 tasks.test {
     useJUnitPlatform()
 }
+
+// The start scripts of installDist/distZip put every jar on the class path, where JavaFX refuses to start
+// ("JavaFX runtime components are missing"). Put the JavaFX jars on the module path instead, like `run` does.
+// The JavaFX jars hold native libraries for the system that ran the build, so the zip only runs there.
+tasks.startScripts {
+    val javafxJars = classpath!!.filter { it.name.startsWith("javafx-") }
+    classpath = classpath!!.minus(javafxJars)
+    defaultJvmOpts = listOf(
+        "--module-path", "APP_HOME_PLACEHOLDER/lib",
+        "--add-modules", "javafx.controls",
+        "--enable-native-access=javafx.graphics",
+    )
+    doLast {
+        unixScript.writeText(unixScript.readText().replace("APP_HOME_PLACEHOLDER", "'\"\$APP_HOME\"'"))
+        windowsScript.writeText(windowsScript.readText().replace("APP_HOME_PLACEHOLDER", "%APP_HOME%"))
+    }
+}
