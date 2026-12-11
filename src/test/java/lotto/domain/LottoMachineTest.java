@@ -3,7 +3,6 @@ package lotto.domain;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Set;
 import java.util.SplittableRandom;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,10 +16,10 @@ class LottoMachineTest {
     @Test
     void drawsSixUniqueNumbersInRange() {
         for (int i = 0; i < DRAWS; i++) {
-            Set<Integer> draw = machine.draw();
+            long draw = machine.draw();
 
-            assertEquals(Ticket.PICK, draw.size());
-            assertTrue(draw.stream().allMatch(n -> n >= Ticket.MIN && n <= Ticket.MAX), draw::toString);
+            assertEquals(Ticket.PICK, Long.bitCount(draw));
+            assertEquals(0, draw >>> Ticket.MAX, () -> "bit above 49 set: " + Long.toBinaryString(draw));
         }
     }
 
@@ -28,7 +27,7 @@ class LottoMachineTest {
     void everyNumberIsEquallyLikely() {
         long[] counts = new long[Ticket.MAX + 1];
         for (int i = 0; i < DRAWS; i++) {
-            machine.draw().forEach(n -> counts[n]++);
+            Ticket.toNumbers(machine.draw()).forEach(n -> counts[n]++);
         }
 
         double expected = (double) DRAWS * Ticket.PICK / Ticket.MAX;   // ~24 490 per number

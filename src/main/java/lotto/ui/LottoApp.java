@@ -1,6 +1,11 @@
 package lotto.ui;
 
 import javafx.application.Application;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.Cursor;
 import javafx.scene.Scene;
@@ -27,18 +32,27 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.SplittableRandom;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-/** JavaFX view only: reads the numbers, runs the {@link Simulation} and shows its result. */
+/**
+ * JavaFX view only: reads the numbers, runs the {@link Simulation} and shows its result.
+ *
+ * <p>The simulation runs on a background thread, because the JavaFX Application Thread is the event loop
+ * that draws the window: a long loop there freezes it, just like a blocking call on a Netty event loop.
+ */
 public class LottoApp extends Application {
     private static final String[] SET_NAMES = {"", "one number", "a set of two numbers",
             "a set of three numbers", "a set of four numbers", "a set of five numbers"};
 
     private final Simulation simulation = new Simulation(new LottoMachine(new SplittableRandom()));
     private final TextArea textArea = new TextArea();
+    private final BooleanProperty running = new SimpleBooleanProperty(false);
+    private final ObjectProperty<SimulationResult> lastResult = new SimpleObjectProperty<>();
     private Stage primaryStage;
-    private SimulationResult lastResult;
+    private Label counterLabel;
+    private AtomicBoolean cancelRequested = new AtomicBoolean();
 
     public static void main(String[] args) {
         launch(args);
@@ -53,12 +67,17 @@ public class LottoApp extends Application {
         primaryStage.show();
     }
 
+    @Override
+    public void stop() {
+        cancelRequested.set(true);   // the worker is a daemon thread anyway; this just ends it sooner
+    }
+
     private Scene initializeHomeScene() {
         GridPane grid = new GridPane();
         grid.setPadding(new Insets(10));
         setAddFormToGrid(grid);
         setScoreToGrid(grid);
-        return new Scene(grid, 250, 350);
+        return new Scene(grid, 250, 390);
     }
 
     private void refreshScene() {
@@ -79,18 +98,25 @@ public class LottoApp extends Application {
             spinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(Ticket.MIN, Ticket.MAX,
                     digits.get(i)));
             commitValuesFromKeyboard(spinner);
+            spinner.disableProperty().bind(running);
             spinners.add(spinner);
         }
 
         Button runCheckRandomButton = createButton("Check your luck");
         runCheckRandomButton.setOnAction(e -> runSimulation(spinners));
+        runCheckRandomButton.disableProperty().bind(running);
 
         Button runRandomDefaultValuesButton = createButton("Random new default values");
         runRandomDefaultValuesButton.setOnAction(e -> refreshScene());
+        runRandomDefaultValuesButton.disableProperty().bind(running);
 
         Button showDetails = createButton("Show details");
-        showDetails.setDisable(lastResult == null);
         showDetails.setOnAction(e -> showDetailsWindow());
+        showDetails.disableProperty().bind(running.or(lastResult.isNull()));
+
+        Button cancel = createButton("Cancel");
+        cancel.setOnAction(e -> cancelRequested.set(true));
+        cancel.disableProperty().bind(running.not());
 
         int col = 1;
         int row = 1;
@@ -100,7 +126,8 @@ public class LottoApp extends Application {
         }
         grid.add(runCheckRandomButton, col, row++);
         grid.add(runRandomDefaultValuesButton, col, row++);
-        grid.add(showDetails, col, row);
+        grid.add(showDetails, col, row++);
+        grid.add(cancel, col, row);
     }
 
     private static Button createButton(String text) {
@@ -119,9 +146,51 @@ public class LottoApp extends Application {
             showInvalidTicketAlert(ex.getMessage());
             return;
         }
-        lastResult = simulation.runUntilJackpot(ticket);
-        appendToDetails(lastResult);
-        refreshScene();
+        AtomicBoolean cancelFlag = new AtomicBoolean();
+        cancelRequested = cancelFlag;
+
+        Task<SimulationResult> task = new Task<>() {
+            @Override
+            protected SimulationResult call() {
+                updateMessage(counterText(0, ticket));
+                // updateMessage may be called from any thread; JavaFX hands the latest value to the UI thread
+                return simulation.runUntilJackpot(ticket,
+                        attempts -> updateMessage(counterText(attempts, ticket)),
+                        cancelFlag::get);
+            }
+        };
+        task.setOnSucceeded(e -> {          // runs on the JavaFX Application Thread
+            running.set(false);
+            counterLabel.textProperty().unbind();
+            lastResult.set(task.getValue());
+            appendToDetails(task.getValue());
+            refreshScene();
+        });
+        task.setOnFailed(e -> {
+            running.set(false);
+            counterLabel.textProperty().unbind();
+            refreshScene();
+            showError(task.getException());
+        });
+
+        counterLabel.textProperty().bind(task.messageProperty());
+        running.set(true);
+        Thread worker = new Thread(task, "lotto-simulation");
+        worker.setDaemon(true);   // does not keep the JVM alive when the window is closed
+        worker.start();
+    }
+
+    private static String counterText(long attempts, Ticket ticket) {
+        return "Counter of draws: " + NumberFormat.getIntegerInstance().format(attempts)
+                + "\ntimes for values: " + ticket;
+    }
+
+    private static void showError(Throwable error) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Error");
+        alert.setHeaderText("The simulation failed");
+        alert.setContentText(String.valueOf(error));
+        alert.showAndWait();
     }
 
     private void showInvalidTicketAlert(String reason) {
@@ -134,7 +203,11 @@ public class LottoApp extends Application {
 
     private void appendToDetails(SimulationResult result) {
         StringBuilder text = new StringBuilder("\n---------------------\nResults for numbers: ")
-                .append(result.ticket()).append('\n');
+                .append(result.ticket());
+        if (result.cancelled()) {
+            text.append(" (cancelled after ").append(returnFormatResults(result.attempts())).append(" draws)");
+        }
+        text.append('\n');
         for (Milestone milestone : result.milestones()) {
             text.append("Found ").append(milestone.hits()).append(" values. The values: ")
                     .append(milestone.numbers()).append(" hit after the ")
@@ -158,12 +231,13 @@ public class LottoApp extends Application {
     }
 
     private void setScoreToGrid(GridPane grid) {
-        long attempts = lastResult == null ? 0 : lastResult.attempts();
-        String numbers = lastResult == null ? "[]" : lastResult.ticket().toString();
-        Label counterLabel = new Label("Counter of draws: " + returnFormatResults(attempts)
+        SimulationResult result = lastResult.get();
+        long attempts = result == null ? 0 : result.attempts();
+        String numbers = result == null ? "[]" : result.ticket().toString();
+        counterLabel = new Label("Counter of draws: " + returnFormatResults(attempts)
                 + "\ntimes for values: " + numbers);
         counterLabel.setPadding(new Insets(10));
-        grid.add(counterLabel, 1, 11);
+        grid.add(counterLabel, 1, 12);
     }
 
     private static String returnFormatResults(long counter) {
