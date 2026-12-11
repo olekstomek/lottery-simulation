@@ -19,8 +19,8 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 javafx {
-    // JavaFX 21 is an LTS line and runs on JDK 21+. JavaFX 25 needs JDK 23+.
-    version = "21.0.13"
+    // JavaFX 21 is an LTS line and runs on JDK 21+. JavaFX 26 needs JDK 24+, JavaFX 27 needs JDK 25+.
+    version = "21.0.13.1"
     modules("javafx.controls")
 }
 
