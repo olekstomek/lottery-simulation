@@ -1,5 +1,6 @@
 package lotto.domain;
 
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -13,15 +14,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SimulationTest {
-    private final Ticket ticket = Ticket.of(List.of(4, 15, 23, 42, 43, 46));
+    private static final Ticket TICKET = Ticket.of(List.of(4, 15, 23, 42, 43, 46));
+    /** One full run (about 14 million draws on average) shared by the tests that only read it. */
+    private static SimulationResult seed42;
 
-    private SimulationResult run(long seed) {
-        return new Simulation(new LottoMachine(new SplittableRandom(seed))).runUntilJackpot(ticket);
+    @BeforeAll
+    static void runOnce() {
+        seed42 = run(42);
+    }
+
+    private static SimulationResult run(long seed) {
+        return new Simulation(new LottoMachine(new SplittableRandom(seed))).runUntilJackpot(TICKET);
     }
 
     @Test
     void sameSeedGivesSameResult() {
-        SimulationResult first = run(42);
+        SimulationResult first = seed42;
         SimulationResult second = run(42);
 
         assertEquals(first, second);
@@ -30,7 +38,7 @@ class SimulationTest {
 
     @Test
     void toStringShowsHistogramValues() {
-        SimulationResult result = run(42);
+        SimulationResult result = seed42;
 
         assertTrue(result.toString().contains("histogram=" + Arrays.toString(result.histogram())), result::toString);
     }
@@ -38,7 +46,7 @@ class SimulationTest {
     @Test
     void everyDrawIsCountedExactlyOnce() {
         // the invariant that the old ++counter inside the log message broke
-        SimulationResult result = run(42);
+        SimulationResult result = seed42;
 
         assertEquals(result.attempts(), Arrays.stream(result.histogram()).sum());
         assertEquals(1, result.drawsWithHits(Ticket.PICK), "only the last draw is a jackpot");
@@ -46,7 +54,7 @@ class SimulationTest {
 
     @Test
     void milestonesGrowAndEndWithTheJackpot() {
-        SimulationResult result = run(42);
+        SimulationResult result = seed42;
         List<Milestone> milestones = result.milestones();
 
         for (int i = 1; i < milestones.size(); i++) {
@@ -56,13 +64,13 @@ class SimulationTest {
         Milestone last = milestones.getLast();
         assertEquals(Ticket.PICK, last.hits());
         assertEquals(result.attempts(), last.attempt());
-        assertEquals(ticket.numbers(), last.numbers());
-        milestones.forEach(m -> assertTrue(ticket.numbers().containsAll(m.numbers())));
+        assertEquals(TICKET.numbers(), last.numbers());
+        milestones.forEach(m -> assertTrue(TICKET.numbers().containsAll(m.numbers())));
     }
 
     @Test
     void jackpotRunIsNotCancelled() {
-        assertFalse(run(42).cancelled());
+        assertFalse(seed42.cancelled());
     }
 
     @Test
@@ -70,7 +78,7 @@ class SimulationTest {
         List<Long> reported = new ArrayList<>();
         var simulation = new Simulation(new LottoMachine(new SplittableRandom(42)));
 
-        SimulationResult result = simulation.runUntilJackpot(ticket, reported::add, () -> false);
+        SimulationResult result = simulation.runUntilJackpot(TICKET, reported::add, () -> false);
 
         assertEquals(result.attempts() / 65_536, reported.size());
         for (int i = 0; i < reported.size(); i++) {
@@ -84,7 +92,7 @@ class SimulationTest {
         var simulation = new Simulation(new LottoMachine(new SplittableRandom(42)));
 
         // cancel at the third check, i.e. after 3 * 65 536 draws
-        SimulationResult result = simulation.runUntilJackpot(ticket, attempts -> { },
+        SimulationResult result = simulation.runUntilJackpot(TICKET, attempts -> { },
                 () -> checks.incrementAndGet() == 3);
 
         assertTrue(result.cancelled());
@@ -95,7 +103,7 @@ class SimulationTest {
 
     @Test
     void resultCannotBeChangedFromOutside() {
-        SimulationResult result = run(42);
+        SimulationResult result = seed42;
 
         result.histogram()[0] = -1;
 

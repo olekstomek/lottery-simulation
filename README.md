@@ -1,6 +1,6 @@
 # lottery-simulation
 ### It is a program that simulates the draw of 6 unique numbers in the range from **1 and 49** and compares them with the numbers you enter.
-![lotto-simulator](https://user-images.githubusercontent.com/26818304/52859447-080efc80-312d-11e9-90e1-3d616da76deb.png)
+![lotto-simulator](lotto-simulator.png)
  
 A program written using JavaFX without using FXML, graphically simple. 
 
@@ -23,9 +23,9 @@ The code is split into `lotto.domain` (ticket, draws and the simulation, plain J
 
 ### What information do you get?
 
-While the simulation runs, the counter of draws updates live and the _Cancel_ button (or Esc) stops it. The _Show details_ button opens the log of all runs. It becomes active after the first run.
+While the simulation runs, the counter of draws updates live and the _Cancel_ button (or Esc) stops it. The _Show details_ button opens the log of all runs. It becomes active after the first run, and the log window can stay open next to the main one while you start new runs. Numbers are always shown in US format (13,983,816), like the rest of the English interface.
 
-For every run you see in which draw your ticket first matched 1, 2, 3, 4, 5 and finally all 6 numbers, and how many draws matched exactly 0 to 6 numbers. Next to each count is the number expected in theory (the hypergeometric distribution: for example 6 hits have a chance of 1 in 13,983,816), so you can see that the random draws follow the odds:
+For every run you see each draw that matched more of your numbers than any draw before it, up to the jackpot with all 6 (a level can be skipped: the first draw may already match 2 numbers), and how many draws matched exactly 0 to 6 numbers. Next to each count is the number expected in theory (the hypergeometric distribution: for example 6 hits have a chance of 1 in 13,983,816), so you can see that the random draws follow the odds:
 
 ```
 ---------------------
