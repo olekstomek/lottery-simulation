@@ -3,6 +3,7 @@ package lotto.ui;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -26,5 +27,10 @@ class AppInfoTest {
     @Test
     void descriptionFollowsTheGameRules() {
         assertTrue(AppInfo.DESCRIPTION.startsWith("Draws 6 unique numbers from 1 to 49 "), AppInfo.DESCRIPTION);
+    }
+
+    @Test
+    void windowIconIsOnTheClassPath() {
+        assertNotNull(AppInfo.class.getResource(AppInfo.ICON));
     }
 }

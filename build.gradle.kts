@@ -77,6 +77,34 @@ val jpackageType = providers.gradleProperty("jpackageType").orElse("app-image")
 val jpackageInput = layout.buildDirectory.dir("jpackage/input")
 val jpackageModules = layout.buildDirectory.dir("jpackage/modules")
 val jpackageDest = layout.buildDirectory.dir("jpackage/dist")
+val jpackageIcons = layout.projectDirectory.dir("src/packaging/icons")
+
+// Windows Installer finds the installed copy to replace by this id. It must never change: with a new one,
+// the next version installs next to the old one instead of upgrading it.
+val windowsUpgradeUuid = "ca0d6d5f-40b8-410f-a2f4-bcc2eea57a4e"
+
+// MSI and macOS bundles take only numbers (major.minor.patch, MSI up to 255.255.65535), so a version like
+// 1.1.0-rc1 would only fail in the Windows or macOS job of a release. printVersion (the first step of that
+// workflow) and jpackage check it first.
+fun checkPackageVersion(version: String) {
+    val parts = Regex("""(\d{1,3})\.(\d{1,3})\.(\d{1,5})""").matchEntire(version)
+        ?.groupValues?.drop(1)?.map { it.toInt() }
+    require(parts != null && parts[0] in 1..255 && parts[1] <= 255 && parts[2] <= 65535) {
+        "version \"$version\" in build.gradle.kts must be major.minor.patch with only numbers, " +
+            "major 1-255, minor up to 255 and patch up to 65535 (what MSI and macOS packages accept)"
+    }
+}
+
+// Prints the version for the release workflow, which checks that the pushed tag matches it.
+tasks.register("printVersion") {
+    group = "help"
+    description = "Prints the app version, after checking that packages accept it."
+    val appVersion = project.version.toString()
+    doLast {
+        checkPackageVersion(appVersion)
+        println(appVersion)
+    }
+}
 
 val prepareJpackage = tasks.register<Sync>("prepareJpackage") {
     val runtimeJars = configurations.runtimeClasspath
@@ -100,14 +128,27 @@ tasks.register<Exec>("jpackage") {
     val type = jpackageType
     val input = jpackageInput
     val modules = jpackageModules
+    val icon = jpackageIcons.file(
+        when {
+            isWindows -> "lotto.ico"
+            isMac -> "lotto.icns"
+            else -> "lotto.png"
+        }
+    )
     inputs.dir(jpackageInput)
     inputs.dir(jpackageModules)
+    inputs.file(icon)
     inputs.property("type", jpackageType)
+    inputs.property("version", appVersion)
     val destDir = jpackageDest
     outputs.dir(destDir)
-    executable = launcher.get().metadata.installationPath
-        .file(if (isWindows) "bin/jpackage.exe" else "bin/jpackage").asFile.absolutePath
-    doFirst { destDir.get().asFile.deleteRecursively() }
+    doFirst {
+        checkPackageVersion(appVersion)
+        // Looked up only now, so configuring the build (IDE sync, `./gradlew tasks`) never fetches JDK 25 for it.
+        executable = launcher.get().metadata.installationPath
+            .file(if (isWindows) "bin/jpackage.exe" else "bin/jpackage").asFile.absolutePath
+        destDir.get().asFile.deleteRecursively()
+    }
     argumentProviders.add(CommandLineArgumentProvider {
         val args = mutableListOf(
             "--type", type.get(),
@@ -115,17 +156,24 @@ tasks.register<Exec>("jpackage") {
             "--app-version", appVersion,
             "--vendor", "olekstomek",
             "--description", "Lotto 6/49 draw simulator",
+            "--icon", icon.asFile.absolutePath,
             "--input", input.get().asFile.absolutePath,
             "--main-jar", mainJar.get(),
             "--main-class", mainClass.get(),
             "--module-path", modules.get().asFile.absolutePath,
             "--add-modules", "javafx.controls",
+            // jpackage's own defaults plus compression: the installed runtime shrinks from about 100 MB to 65 MB.
+            // These options replace the defaults, so the first four have to stay.
+            "--jlink-options",
+            "--strip-native-commands --strip-debug --no-man-pages --no-header-files --compress=zip-6",
             "--java-options", "--enable-native-access=javafx.graphics",
             "--dest", destDir.get().asFile.absolutePath,
         )
         when (type.get()) {
             "deb", "rpm" -> args += listOf("--linux-shortcut", "--linux-menu-group", "Game")
-            "msi", "exe" -> args += listOf("--win-menu", "--win-shortcut", "--win-dir-chooser")
+            "msi", "exe" -> args += listOf(
+                "--win-menu", "--win-shortcut", "--win-dir-chooser", "--win-upgrade-uuid", windowsUpgradeUuid,
+            )
         }
         args
     })

@@ -20,6 +20,7 @@ import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextFormatter;
+import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -37,6 +38,7 @@ import lotto.domain.Simulation;
 import lotto.domain.SimulationResult;
 import lotto.domain.Ticket;
 
+import java.net.URL;
 import java.text.NumberFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -71,6 +73,7 @@ public class LottoApp extends Application {
     private final TextArea details = new TextArea();
     private Stage primaryStage;
     private Stage detailsStage;
+    private Image icon;
     private AtomicBoolean cancelRequested = new AtomicBoolean();
 
     public static void main(String[] args) {
@@ -81,6 +84,11 @@ public class LottoApp extends Application {
     public void start(Stage primaryStage) {
         this.primaryStage = primaryStage;
         primaryStage.setTitle(AppInfo.NAME);
+        URL iconUrl = LottoApp.class.getResource(AppInfo.ICON);
+        if (iconUrl != null) {   // a missing icon only costs the picture in the title bar and task bar
+            icon = new Image(iconUrl.toExternalForm());
+            primaryStage.getIcons().add(icon);
+        }
         BorderPane root = new BorderPane(createForm());
         root.setTop(createMenuBar());
         // no fixed size: the scene adds the menu bar's height, which is 0 when macOS shows it in the screen's top bar
@@ -335,6 +343,9 @@ public class LottoApp extends Application {
             details.setFont(Font.font("Monospaced", 12));   // keeps the statistics columns aligned
             detailsStage = new Stage();
             detailsStage.setTitle("Details");
+            if (icon != null) {
+                detailsStage.getIcons().add(icon);
+            }
             Scene detailsScene = new Scene(new StackPane(details), 560, 320);
             // a menu accelerator only works in its own window, so F1 is added here too
             detailsScene.getAccelerators().put(ABOUT_KEY, this::showAboutDialog);
