@@ -17,6 +17,9 @@ final class AppInfo {
             and compares how often each number of hits came up with the odds."""
             .formatted(Ticket.PICK, Ticket.MIN, Ticket.MAX);
 
+    /** The window icon, next to this class; the packages use the same picture from src/packaging/icons. */
+    static final String ICON = "icon.png";
+
     private static final String UNKNOWN_VERSION = "unknown";
 
     /**
