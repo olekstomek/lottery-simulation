@@ -3,6 +3,9 @@ plugins {
     id("org.openjfx.javafxplugin") version "0.1.0"
 }
 
+// Shown in the About window (Help > About), read from app.properties that processResources fills in.
+version = "1.0.0"
+
 repositories {
     mavenCentral()
 }
@@ -37,8 +40,17 @@ application {
     applicationDefaultJvmArgs = listOf("--enable-native-access=javafx.graphics")
 }
 
+tasks.processResources {
+    val appVersion = project.version.toString()
+    inputs.property("version", appVersion)
+    filesMatching("**/app.properties") {
+        expand("version" to appVersion)
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
+    systemProperty("lotto.expectedVersion", project.version.toString())
 }
 
 // The start scripts of installDist/distZip put every jar on the class path, where JavaFX refuses to start

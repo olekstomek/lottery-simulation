@@ -11,13 +11,22 @@ import javafx.scene.Cursor;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextFormatter;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
@@ -50,6 +59,8 @@ import java.util.stream.IntStream;
 public class LottoApp extends Application {
     private static final System.Logger LOG = System.getLogger(LottoApp.class.getName());
     private static final int WIDTH = 300;
+    private static final int FORM_HEIGHT = 400;
+    private static final KeyCombination ABOUT_KEY = new KeyCodeCombination(KeyCode.F1);
     /** The window is in English, so numbers are too: 13,983,816 and 0.4, whatever the system locale. */
     static final Locale LOCALE = Locale.US;
 
@@ -69,8 +80,11 @@ public class LottoApp extends Application {
     @Override
     public void start(Stage primaryStage) {
         this.primaryStage = primaryStage;
-        primaryStage.setTitle("Lotto simulator");
-        primaryStage.setScene(new Scene(createForm(), WIDTH, 400));
+        primaryStage.setTitle(AppInfo.NAME);
+        BorderPane root = new BorderPane(createForm());
+        root.setTop(createMenuBar());
+        // no fixed size: the scene adds the menu bar's height, which is 0 when macOS shows it in the screen's top bar
+        primaryStage.setScene(new Scene(root));
         primaryStage.setResizable(false);
         primaryStage.show();
     }
@@ -80,9 +94,23 @@ public class LottoApp extends Application {
         cancelRequested.set(true);   // the worker is a daemon thread anyway; this just ends it sooner
     }
 
+    private MenuBar createMenuBar() {
+        MenuItem reportProblem = new MenuItem("Report a problem...");
+        reportProblem.setOnAction(e -> openInBrowser(AppInfo.ISSUES_URL));
+
+        MenuItem about = new MenuItem("About " + AppInfo.NAME);
+        about.setAccelerator(ABOUT_KEY);
+        about.setOnAction(e -> showAboutDialog());
+
+        MenuBar menuBar = new MenuBar(new Menu("Help", null, reportProblem, about));
+        menuBar.setUseSystemMenuBar(true);   // on macOS the menu goes to the screen's top bar, as users expect
+        return menuBar;
+    }
+
     private GridPane createForm() {
         GridPane grid = new GridPane();
         grid.setPadding(new Insets(10));
+        grid.setPrefSize(WIDTH, FORM_HEIGHT);
 
         Label labelInformation = new Label("Input six numbers from 1 to 49:");
         labelInformation.setPadding(new Insets(10));
@@ -268,6 +296,35 @@ public class LottoApp extends Application {
         alert.showAndWait();
     }
 
+    /** Name, version, author and a link to the GitHub issues, where problems and ideas can be reported. */
+    private void showAboutDialog() {
+        Label description = new Label(AppInfo.DESCRIPTION);
+        description.setWrapText(true);
+
+        Hyperlink issues = new Hyperlink(AppInfo.ISSUES_URL);
+        issues.setOnAction(e -> openInBrowser(AppInfo.ISSUES_URL));
+        Hyperlink repository = new Hyperlink(AppInfo.REPOSITORY_URL);
+        repository.setOnAction(e -> openInBrowser(AppInfo.REPOSITORY_URL));
+
+        VBox content = new VBox(6,
+                description,
+                new Label("Author: " + AppInfo.AUTHOR + " · MIT License"),
+                new Label("Source code:"), repository,
+                new Label("Found a bug or have an idea? Report it on GitHub:"), issues);
+        content.setPrefWidth(380);
+
+        Alert alert = alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("About");
+        alert.setHeaderText(AppInfo.NAME + " " + AppInfo.version());
+        alert.getDialogPane().setContent(content);
+        alert.showAndWait();
+    }
+
+    /** Opens the page in the default browser; the HostServices of JavaFX need no java.awt.Desktop. */
+    private void openInBrowser(String url) {
+        getHostServices().showDocument(url);
+    }
+
     /**
      * One details window for the whole session, created on first use. It does not block the main window,
      * so it can stay open next to it while new runs are added to the log.
@@ -278,7 +335,10 @@ public class LottoApp extends Application {
             details.setFont(Font.font("Monospaced", 12));   // keeps the statistics columns aligned
             detailsStage = new Stage();
             detailsStage.setTitle("Details");
-            detailsStage.setScene(new Scene(new StackPane(details), 560, 320));
+            Scene detailsScene = new Scene(new StackPane(details), 560, 320);
+            // a menu accelerator only works in its own window, so F1 is added here too
+            detailsScene.getAccelerators().put(ABOUT_KEY, this::showAboutDialog);
+            detailsStage.setScene(detailsScene);
             detailsStage.initOwner(primaryStage);
         }
         detailsStage.show();
