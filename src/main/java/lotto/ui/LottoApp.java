@@ -11,13 +11,21 @@ import javafx.scene.Cursor;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuBar;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextFormatter;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import javafx.stage.Stage;
 import javafx.util.StringConverter;
@@ -69,8 +77,10 @@ public class LottoApp extends Application {
     @Override
     public void start(Stage primaryStage) {
         this.primaryStage = primaryStage;
-        primaryStage.setTitle("Lotto simulator");
-        primaryStage.setScene(new Scene(createForm(), WIDTH, 400));
+        primaryStage.setTitle(AppInfo.NAME);
+        BorderPane root = new BorderPane(createForm());
+        root.setTop(createMenuBar());
+        primaryStage.setScene(new Scene(root, WIDTH, 425));
         primaryStage.setResizable(false);
         primaryStage.show();
     }
@@ -78,6 +88,19 @@ public class LottoApp extends Application {
     @Override
     public void stop() {
         cancelRequested.set(true);   // the worker is a daemon thread anyway; this just ends it sooner
+    }
+
+    private MenuBar createMenuBar() {
+        MenuItem reportProblem = new MenuItem("Report a problem...");
+        reportProblem.setOnAction(e -> openInBrowser(AppInfo.ISSUES_URL));
+
+        MenuItem about = new MenuItem("About " + AppInfo.NAME);
+        about.setAccelerator(new KeyCodeCombination(KeyCode.F1));
+        about.setOnAction(e -> showAboutDialog());
+
+        MenuBar menuBar = new MenuBar(new Menu("Help", null, reportProblem, about));
+        menuBar.setUseSystemMenuBar(true);   // on macOS the menu goes to the screen's top bar, as users expect
+        return menuBar;
     }
 
     private GridPane createForm() {
@@ -266,6 +289,35 @@ public class LottoApp extends Application {
         alert.setHeaderText("The simulation failed");
         alert.setContentText(String.valueOf(error));
         alert.showAndWait();
+    }
+
+    /** Name, version, author and a link to the GitHub issues, where problems and ideas can be reported. */
+    private void showAboutDialog() {
+        Label description = new Label(AppInfo.DESCRIPTION);
+        description.setWrapText(true);
+
+        Hyperlink issues = new Hyperlink(AppInfo.ISSUES_URL);
+        issues.setOnAction(e -> openInBrowser(AppInfo.ISSUES_URL));
+        Hyperlink repository = new Hyperlink(AppInfo.REPOSITORY_URL);
+        repository.setOnAction(e -> openInBrowser(AppInfo.REPOSITORY_URL));
+
+        VBox content = new VBox(6,
+                description,
+                new Label("Author: " + AppInfo.AUTHOR + " · MIT License"),
+                new Label("Source code:"), repository,
+                new Label("Found a bug or have an idea? Report it on GitHub:"), issues);
+        content.setPrefWidth(380);
+
+        Alert alert = alert(Alert.AlertType.INFORMATION);
+        alert.setTitle("About");
+        alert.setHeaderText(AppInfo.NAME + " " + AppInfo.version());
+        alert.getDialogPane().setContent(content);
+        alert.showAndWait();
+    }
+
+    /** Opens the page in the default browser; the HostServices of JavaFX need no java.awt.Desktop. */
+    private void openInBrowser(String url) {
+        getHostServices().showDocument(url);
     }
 
     /**

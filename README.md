@@ -51,4 +51,14 @@ Draws by number of hits:
 
 On average the jackpot needs about 14 million draws, which takes well under a second.
 
+### About and reporting problems
+
+_Help → About Lotto simulator_ (or F1) shows the version, the author and links to the source code and to the issue tracker. _Help → Report a problem..._ opens the issue tracker in your browser.
+
+![about-window](about-window.png)
+
+Found a bug or have an idea? Please [open an issue on GitHub](https://github.com/olekstomek/lottery-simulation/issues).
+
+The version is set once, in `build.gradle.kts`; Gradle writes it into the app when it builds.
+
 Have fun!
