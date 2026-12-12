@@ -4,6 +4,22 @@
  
 A program written using JavaFX without using FXML, graphically simple. 
 
+### Download
+
+Ready-made packages are on the [Releases](https://github.com/olekstomek/lottery-simulation/releases/latest) page. Each one carries its own Java runtime and JavaFX, so you do not need to install Java:
+
+| System | File | How to start |
+|---|---|---|
+| Windows | `LottoSimulator-<version>-windows-x64.msi` | run the installer, then start _Lotto Simulator_ from the Start menu |
+| Windows (no install) | `LottoSimulator-<version>-windows-x64.zip` | unpack, run `Lotto Simulator.exe` |
+| macOS (Apple silicon / Intel) | `LottoSimulator-<version>-macos-arm64.dmg` / `-macos-x64.dmg` | open, drag the app to Applications |
+| Debian, Ubuntu (24.04 or newer) | `lotto-simulator_<version>_amd64.deb` | `sudo apt install ./lotto-simulator_<version>_amd64.deb`, then start it from the menu or with `/opt/lotto-simulator/bin/lotto-simulator` |
+| Other Linux | `lotto-simulator-<version>-linux-x64.tar.gz` | unpack, run `lotto-simulator/bin/lotto-simulator` |
+
+The packages are not signed. On Windows, SmartScreen may warn: choose _More info_, then _Run anyway_. On macOS, if the app "cannot be opened", right-click it in Applications and choose _Open_ (or allow it in _System Settings → Privacy & Security_).
+
+A release is built by the `release` workflow when a tag like `v1.0.0` is pushed; the tag has to match `version` in `build.gradle.kts`.
+
 ### Build and run
 
 You need any JDK 17 or newer to start Gradle. The build itself runs on JDK 25: Gradle uses an installed JDK 25 or downloads one. Gradle and JavaFX are downloaded by the wrapper too.
@@ -14,6 +30,8 @@ You need any JDK 17 or newer to start Gradle. The build itself runs on JDK 25: G
 ```
 
 `./gradlew installDist` puts a runnable copy in `build/install/lottery-simulation` (start it with `bin/lottery-simulation`), and `./gradlew distZip` packs the same into a zip. JavaFX ships native libraries per operating system, so build the zip on the system it should run on.
+
+`./gradlew jpackage` builds a self-contained app for the current system in `build/jpackage/dist`; add `-PjpackageType=deb` (or `rpm`, `dmg`, `pkg`, `msi`, `exe`) for an installer. A `.deb` needs `fakeroot`, an `.msi` or `.exe` needs [WiX](https://wixtoolset.org/).
 
 The code is split into `lotto.domain` (ticket, draws and the simulation, plain Java with unit tests) and `lotto.ui` (the JavaFX window).
 
