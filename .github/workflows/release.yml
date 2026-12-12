@@ -1,0 +1,119 @@
+name: release
+
+# Builds self-contained packages (own Java runtime and JavaFX, nothing to install first) for Linux, Windows
+# and macOS. A pushed tag like v1.0.0 also publishes them as a GitHub release. Pull requests that touch the
+# packaging only build them, so a broken package shows up before a tag is pushed.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - build.gradle.kts
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux-x64
+          - os: windows-latest
+            platform: windows-x64
+          - os: macos-latest
+            platform: macos-arm64
+          - os: macos-15-intel
+            platform: macos-x64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' build.gradle.kts)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in build.gradle.kts"
+            exit 1
+          fi
+
+      - run: ./gradlew test
+      - run: mkdir release
+
+      - name: Linux packages (.deb and .tar.gz)
+        if: runner.os == 'Linux'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./gradlew jpackage -PjpackageType=deb
+          mv build/jpackage/dist/*.deb release/
+          ./gradlew jpackage
+          tar -czf "release/lotto-simulator-$VERSION-linux-x64.tar.gz" -C build/jpackage/dist lotto-simulator
+
+      - name: Install WiX (needed for the .msi)
+        if: runner.os == 'Windows'
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add --global WixToolset.Util.wixext/5.0.2 WixToolset.UI.wixext/5.0.2
+
+      - name: Windows packages (.msi and .zip)
+        if: runner.os == 'Windows'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./gradlew jpackage -PjpackageType=msi
+          mv build/jpackage/dist/*.msi "release/LottoSimulator-$VERSION-windows-x64.msi"
+          ./gradlew jpackage
+          pwsh -Command "Compress-Archive -Path 'build/jpackage/dist/Lotto Simulator' -DestinationPath 'release/LottoSimulator-$VERSION-windows-x64.zip'"
+
+      - name: macOS package (.dmg)
+        if: runner.os == 'macOS'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          ./gradlew jpackage -PjpackageType=dmg
+          mv build/jpackage/dist/*.dmg "release/LottoSimulator-$VERSION-$PLATFORM.dmg"
+
+      - run: ls -la release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ matrix.platform }}
+          path: release/*
+          if-no-files-found: error
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          path: release
+          merge-multiple: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la release
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Lotto Simulator ${GITHUB_REF_NAME#v}" \
+            --generate-notes
