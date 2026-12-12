@@ -69,3 +69,64 @@ tasks.startScripts {
         windowsScript.writeText(windowsScript.readText().replace("APP_HOME_PLACEHOLDER", "%APP_HOME%"))
     }
 }
+
+// `./gradlew jpackage` builds a self-contained app (with its own Java runtime and JavaFX, no JDK needed to run it)
+// for the system it runs on, in build/jpackage. -PjpackageType picks the kind: app-image (a folder, the default),
+// deb or rpm on Linux, dmg or pkg on macOS, msi or exe on Windows (those two need WiX installed).
+val jpackageType = providers.gradleProperty("jpackageType").orElse("app-image")
+val jpackageInput = layout.buildDirectory.dir("jpackage/input")
+val jpackageModules = layout.buildDirectory.dir("jpackage/modules")
+val jpackageDest = layout.buildDirectory.dir("jpackage/dist")
+
+val prepareJpackage = tasks.register<Sync>("prepareJpackage") {
+    val runtimeJars = configurations.runtimeClasspath
+    into(layout.buildDirectory.dir("jpackage"))
+    // The app jar runs on the class path; the JavaFX jars are linked into the bundled runtime as modules.
+    into("input") { from(tasks.jar) }
+    into("modules") { from(runtimeJars.map { files -> files.filter { it.name.startsWith("javafx-") } }) }
+    preserve { include("dist/**") }
+}
+
+tasks.register<Exec>("jpackage") {
+    group = "distribution"
+    description = "Builds a self-contained app or installer with jpackage for the current operating system."
+    dependsOn(prepareJpackage)
+    val launcher = javaToolchains.launcherFor(java.toolchain)
+    val isWindows = System.getProperty("os.name").startsWith("Windows")
+    val isMac = System.getProperty("os.name").startsWith("Mac")
+    val appVersion = project.version.toString()
+    val mainJar = tasks.jar.flatMap { it.archiveFileName }
+    val mainClass = application.mainClass
+    val type = jpackageType
+    val input = jpackageInput
+    val modules = jpackageModules
+    inputs.dir(jpackageInput)
+    inputs.dir(jpackageModules)
+    inputs.property("type", jpackageType)
+    val destDir = jpackageDest
+    outputs.dir(destDir)
+    executable = launcher.get().metadata.installationPath
+        .file(if (isWindows) "bin/jpackage.exe" else "bin/jpackage").asFile.absolutePath
+    doFirst { destDir.get().asFile.deleteRecursively() }
+    argumentProviders.add(CommandLineArgumentProvider {
+        val args = mutableListOf(
+            "--type", type.get(),
+            "--name", if (isWindows || isMac) "Lotto Simulator" else "lotto-simulator",
+            "--app-version", appVersion,
+            "--vendor", "olekstomek",
+            "--description", "Lotto 6/49 draw simulator",
+            "--input", input.get().asFile.absolutePath,
+            "--main-jar", mainJar.get(),
+            "--main-class", mainClass.get(),
+            "--module-path", modules.get().asFile.absolutePath,
+            "--add-modules", "javafx.controls",
+            "--java-options", "--enable-native-access=javafx.graphics",
+            "--dest", destDir.get().asFile.absolutePath,
+        )
+        when (type.get()) {
+            "deb", "rpm" -> args += listOf("--linux-shortcut", "--linux-menu-group", "Game")
+            "msi", "exe" -> args += listOf("--win-menu", "--win-shortcut", "--win-dir-chooser")
+        }
+        args
+    })
+}
