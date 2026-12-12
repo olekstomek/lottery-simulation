@@ -162,10 +162,8 @@ tasks.register<Exec>("jpackage") {
             "--main-class", mainClass.get(),
             "--module-path", modules.get().asFile.absolutePath,
             "--add-modules", "javafx.controls",
-            // jpackage's own defaults plus compression: the installed runtime shrinks from about 100 MB to 65 MB.
-            // These options replace the defaults, so the first four have to stay.
-            "--jlink-options",
-            "--strip-native-commands --strip-debug --no-man-pages --no-header-files --compress=zip-6",
+            // No --jlink-options --compress=zip-6: it shrinks the installed runtime (103 -> 65 MB), but packages
+            // compress already-compressed modules badly, so every download grew by a third or more (MSI 27 -> 41 MB).
             "--java-options", "--enable-native-access=javafx.graphics",
             "--dest", destDir.get().asFile.absolutePath,
         )
