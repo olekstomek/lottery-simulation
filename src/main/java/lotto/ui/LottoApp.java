@@ -22,6 +22,7 @@ import javafx.scene.control.TextArea;
 import javafx.scene.control.TextFormatter;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
+import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
@@ -58,6 +59,8 @@ import java.util.stream.IntStream;
 public class LottoApp extends Application {
     private static final System.Logger LOG = System.getLogger(LottoApp.class.getName());
     private static final int WIDTH = 300;
+    private static final int FORM_HEIGHT = 400;
+    private static final KeyCombination ABOUT_KEY = new KeyCodeCombination(KeyCode.F1);
     /** The window is in English, so numbers are too: 13,983,816 and 0.4, whatever the system locale. */
     static final Locale LOCALE = Locale.US;
 
@@ -80,7 +83,8 @@ public class LottoApp extends Application {
         primaryStage.setTitle(AppInfo.NAME);
         BorderPane root = new BorderPane(createForm());
         root.setTop(createMenuBar());
-        primaryStage.setScene(new Scene(root, WIDTH, 425));
+        // no fixed size: the scene adds the menu bar's height, which is 0 when macOS shows it in the screen's top bar
+        primaryStage.setScene(new Scene(root));
         primaryStage.setResizable(false);
         primaryStage.show();
     }
@@ -95,7 +99,7 @@ public class LottoApp extends Application {
         reportProblem.setOnAction(e -> openInBrowser(AppInfo.ISSUES_URL));
 
         MenuItem about = new MenuItem("About " + AppInfo.NAME);
-        about.setAccelerator(new KeyCodeCombination(KeyCode.F1));
+        about.setAccelerator(ABOUT_KEY);
         about.setOnAction(e -> showAboutDialog());
 
         MenuBar menuBar = new MenuBar(new Menu("Help", null, reportProblem, about));
@@ -106,6 +110,7 @@ public class LottoApp extends Application {
     private GridPane createForm() {
         GridPane grid = new GridPane();
         grid.setPadding(new Insets(10));
+        grid.setPrefSize(WIDTH, FORM_HEIGHT);
 
         Label labelInformation = new Label("Input six numbers from 1 to 49:");
         labelInformation.setPadding(new Insets(10));
@@ -330,7 +335,10 @@ public class LottoApp extends Application {
             details.setFont(Font.font("Monospaced", 12));   // keeps the statistics columns aligned
             detailsStage = new Stage();
             detailsStage.setTitle("Details");
-            detailsStage.setScene(new Scene(new StackPane(details), 560, 320));
+            Scene detailsScene = new Scene(new StackPane(details), 560, 320);
+            // a menu accelerator only works in its own window, so F1 is added here too
+            detailsScene.getAccelerators().put(ABOUT_KEY, this::showAboutDialog);
+            detailsStage.setScene(detailsScene);
             detailsStage.initOwner(primaryStage);
         }
         detailsStage.show();

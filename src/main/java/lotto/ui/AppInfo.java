@@ -1,8 +1,9 @@
 package lotto.ui;
 
+import lotto.domain.Ticket;
+
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.util.Properties;
 
 /** What the About window shows: name, version, author and where to report problems. */
@@ -12,8 +13,9 @@ final class AppInfo {
     static final String REPOSITORY_URL = "https://github.com/olekstomek/lottery-simulation";
     static final String ISSUES_URL = REPOSITORY_URL + "/issues";
     static final String DESCRIPTION = """
-            Draws 6 unique numbers from 1 to 49 until they match your numbers, \
-            and compares how often each number of hits came up with the odds.""";
+            Draws %d unique numbers from %d to %d until they match your numbers, \
+            and compares how often each number of hits came up with the odds."""
+            .formatted(Ticket.PICK, Ticket.MIN, Ticket.MAX);
 
     private static final String UNKNOWN_VERSION = "unknown";
 
@@ -32,7 +34,7 @@ final class AppInfo {
             // an unexpanded placeholder means the file was not processed by Gradle, e.g. run from an IDE build
             return version.isEmpty() || version.startsWith("${") ? UNKNOWN_VERSION : version;
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            return UNKNOWN_VERSION;   // the About window should still open
         }
     }
 
